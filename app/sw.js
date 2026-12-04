@@ -1,7 +1,8 @@
 // Offline support: precache the app shell on install, then serve same-origin
 // GETs network-first with a cache fallback. Bump CACHE when the file list
 // changes.
-const CACHE = 'pcparts-v2';
+const CACHE_PREFIX = 'pcparts-';
+const CACHE = `${CACHE_PREFIX}v3`;
 const NETWORK_TIMEOUT_MS = 3000;
 // After a failed attempt, skip the network for a while so a dead connection
 // costs one timeout per load, not one per file in the module graph.
@@ -48,7 +49,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith(CACHE_PREFIX) && k !== CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });
@@ -58,7 +59,8 @@ self.addEventListener('activate', (event) => {
 // cached copy instead.
 self.addEventListener('fetch', (event) => {
   const { request } = event;
-  if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return;
+  const url = new URL(request.url);
+  if (request.method !== 'GET' || url.origin !== self.location.origin || !url.href.startsWith(self.registration.scope)) return;
   event.respondWith(networkFirst(request));
 });
 
